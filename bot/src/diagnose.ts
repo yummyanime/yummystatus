@@ -85,7 +85,7 @@ const CAUSES = {
     waf: {
         emoji: "🛡",
         title: "Сбой узла защиты",
-        detail: "Проблема на waf.valtrix.org — фильтрация или маршрутизация трафика.",
+        detail: "Проблема на valtrix.org — фильтрация или маршрутизация трафика.",
     },
     api: {
         emoji: "🔌",

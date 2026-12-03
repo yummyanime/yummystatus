@@ -36,6 +36,13 @@
       "when": 1795703151514,
       "tag": "0004_probe_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795800000000,
+      "tag": "0005_rename_waf_domain",
+      "breakpoints": true
     }
   ]
 }
