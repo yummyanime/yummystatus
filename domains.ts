@@ -35,7 +35,6 @@ export const DOMAINS = [
         label: "Защита",
         group: "service",
         apiKeyEnv: "GLOBALPING_API_KEY5",
-        protocol: "HTTP",
     },
 ] as const satisfies readonly DomainConfig[];
 
@@ -74,7 +73,6 @@ export interface DomainConfig {
     group: DomainGroup;
     apiKeyEnv: string;
     path?: string;
-    protocol?: "HTTP" | "HTTPS";
 }
 
 export const locationGroups = {

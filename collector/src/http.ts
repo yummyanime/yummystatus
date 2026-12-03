@@ -193,7 +193,7 @@ async function checkAndSaveDomain(
                     locations,
                     type: "http",
                     measurementOptions: {
-                        protocol: domain.protocol ?? "HTTPS",
+                        protocol: "HTTPS",
                         ...((domain.path || secretKey) && {
                             request: {
                                 ...(domain.path && { path: domain.path }),
