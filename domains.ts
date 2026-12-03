@@ -31,7 +31,7 @@ export const DOMAINS = [
         path: "/feed",
     },
     {
-        name: "waf.valtrix.org",
+        name: "valtrix.org",
         label: "Защита",
         group: "service",
         apiKeyEnv: "GLOBALPING_API_KEY5",
