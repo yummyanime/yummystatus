@@ -7,12 +7,18 @@ let stopped = false;
 export function every(
     name: string,
     intervalMs: number,
-    job: () => Promise<void>,
-    runImmediately = true
+    job: () => Promise<void>
 ): void {
     const run = guarded(name, job);
-    if (runImmediately) run();
-    timers.add(setInterval(run, intervalMs));
+    const arm = (): void => {
+        const timer = setTimeout(() => {
+            timers.delete(timer);
+            run();
+            arm();
+        }, intervalMs - (Date.now() % intervalMs));
+        timers.add(timer);
+    };
+    arm();
 }
 
 export function everyClockHour(name: string, job: () => Promise<void>): void {
