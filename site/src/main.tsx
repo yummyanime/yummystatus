@@ -1,7 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./main.scss";
+import ErrorBoundary from "./components/ErrorBoundary/ErrorBoundary.tsx";
 import Footer from "./components/Footer/Footer.tsx";
 import Home from "./pages/home.tsx";
 import Sites from "./pages/sites.tsx";
@@ -29,14 +30,20 @@ function App() {
                 {(isAnyStale || isAnyError) && (
                     <StaleDataWarning isError={isAnyError} />
                 )}
-                <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/sites" element={<Sites />} />
-                    <Route path="/vpn" element={<Vpn />} />
-                    <Route path="/vpn/:key" element={<VpnNode />} />
-                    <Route path="/downdetector" element={<DownDetector />} />
-                    <Route path="/:domain" element={<Domain />} />
-                </Routes>
+                <ErrorBoundary>
+                    <Routes>
+                        <Route path="/" element={<Home />} />
+                        <Route path="/sites" element={<Sites />} />
+                        <Route path="/vpn" element={<Vpn />} />
+                        <Route path="/vpn/:key" element={<VpnNode />} />
+                        <Route
+                            path="/downdetector"
+                            element={<DownDetector />}
+                        />
+                        <Route path="/:domain" element={<Domain />} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                </ErrorBoundary>
             </div>
             {!bare && <Footer />}
         </>

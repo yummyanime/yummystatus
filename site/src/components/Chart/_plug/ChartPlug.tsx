@@ -19,7 +19,7 @@ const ChartPlug: React.FC<ChartPlugProps> = ({ domainName }) => {
                         <p className={styles.itemName}>
                             {getDomainLabel(domainName)}
                         </p>
-                        <NavLink to={`${domainName}`}>
+                        <NavLink to={`/${domainName}`}>
                             <Button>{t("commonMore")}</Button>
                         </NavLink>
                     </>

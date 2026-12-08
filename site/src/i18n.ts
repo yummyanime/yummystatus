@@ -47,6 +47,8 @@ export type Dictionary = {
     unitMinuteShort: string;
     unitScore: string;
     commonMore: string;
+    errorBoundaryTitle: string;
+    errorBoundaryReload: string;
     healthStable: string;
     healthWarning: string;
     healthCritical: string;
@@ -198,6 +200,8 @@ const dictionaries: Record<Language, Dictionary> = {
         unitMinuteShort: "м",
         unitScore: "баллов",
         commonMore: "Подробнее",
+        errorBoundaryTitle: "Что-то пошло не так",
+        errorBoundaryReload: "Перезагрузить",
         healthStable: "Все работает стабильно",
         healthWarning: "Возможные неполадки",
         healthCritical: "Возникли неполадки",
@@ -347,6 +351,8 @@ const dictionaries: Record<Language, Dictionary> = {
         unitMinuteShort: "m",
         unitScore: "points",
         commonMore: "Details",
+        errorBoundaryTitle: "Something went wrong",
+        errorBoundaryReload: "Reload",
         healthStable: "Everything is running smoothly",
         healthWarning: "Possible issues",
         healthCritical: "Issues detected",
@@ -496,6 +502,8 @@ const dictionaries: Record<Language, Dictionary> = {
         unitMinuteShort: "хв",
         unitScore: "балів",
         commonMore: "Докладніше",
+        errorBoundaryTitle: "Щось пішло не так",
+        errorBoundaryReload: "Перезавантажити",
         healthStable: "Усе працює стабільно",
         healthWarning: "Можливі неполадки",
         healthCritical: "Виникли неполадки",

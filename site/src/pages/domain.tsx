@@ -1,8 +1,8 @@
 import React from "react";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import Dashboard from "../components/Dashboard/Dashboard.tsx";
 import { usePageMeta } from "../hooks/usePageMeta.ts";
-import { getDomainLabel } from "../data/constants.ts";
+import { domains, getDomainLabel } from "../data/constants.ts";
 import { useLanguage } from "../i18n.ts";
 
 const Domain: React.FC = () => {
@@ -14,6 +14,8 @@ const Domain: React.FC = () => {
         tf("metaDomainTitle", { domain: domainLabel ?? "" }),
         tf("metaDomainDescription", { domain: domainLabel ?? "" })
     );
+
+    if (!domains.some((name) => name === domain)) return <Navigate to="/" replace />;
 
     return <Dashboard />;
 };

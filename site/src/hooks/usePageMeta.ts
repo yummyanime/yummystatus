@@ -31,7 +31,7 @@ function upsertCanonical(href: string) {
 
 export function usePageMeta(title: string, description: string) {
     useEffect(() => {
-        const canonicalUrl = SITE_URL + window.location.pathname;
+        const canonicalUrl = SITE_URL + window.location.pathname.replace(/(.)\/+$/, "$1");
 
         document.title = title;
         upsertMeta("name", "description", description);

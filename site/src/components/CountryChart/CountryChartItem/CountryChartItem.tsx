@@ -82,7 +82,7 @@ const DomainItemHeader = ({ domainName }: { domainName: string }) => {
     return (
         <>
             <p className={styles.itemName}>{getDomainLabel(domainName)}</p>
-            <NavLink to={`${domainName}`}>
+            <NavLink to={`/${domainName}`}>
                 <Button>{t("commonMore")}</Button>
             </NavLink>
         </>

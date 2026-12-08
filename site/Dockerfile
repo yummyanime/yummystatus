@@ -34,8 +34,14 @@ COPY <<EOF /etc/caddy/Caddyfile
 	root * /srv
 	@manifest path *.webmanifest
 	header @manifest Content-Type application/manifest+json
-	try_files {path} /index.html
-	file_server
+	@assets path /assets/*
+	handle @assets {
+		file_server
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 }
 EOF
 COPY --from=build /app/site/dist /srv

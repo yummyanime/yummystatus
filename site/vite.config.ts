@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "src");
 
 export default defineConfig({
-    base: "./",
+    base: "/",
     plugins: [react()],
     css: {
         preprocessorOptions: {
