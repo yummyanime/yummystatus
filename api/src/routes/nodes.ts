@@ -23,8 +23,16 @@ let cache: {
 } | null = null;
 
 export const nodesRoute = new Hono().get("/nodes", async (c) => {
+    try {
+        return c.json({ items: await getNodes() });
+    } catch {
+        return c.text("Provisioner unavailable", 502);
+    }
+});
+
+export async function getNodes() {
     if (cache && Date.now() - cache.at < CACHE_TTL_MS) {
-        return c.json({ items: cache.items });
+        return cache.items;
     }
 
     try {
@@ -42,12 +50,12 @@ export const nodesRoute = new Hono().get("/nodes", async (c) => {
     } catch (err) {
         console.error("provisioner nodes request failed", err);
         if (!cache) {
-            return c.text("Provisioner unavailable", 502);
+            throw err;
         }
     }
 
-    return c.json({ items: cache.items });
-});
+    return cache.items;
+}
 
 function toPublicNodes(items: z.infer<typeof provisionerSchema>["items"]): {
     key: string;

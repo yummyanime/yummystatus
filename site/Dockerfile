@@ -36,6 +36,7 @@ COPY <<EOF /etc/caddy/Caddyfile
 	header @manifest Content-Type application/manifest+json
 	@assets path /assets/*
 	handle @assets {
+		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 	handle {

@@ -1,4 +1,4 @@
-import { api, type TimeQuery, withCreatedAt } from "../../api.ts";
+import { api, type TimeQuery } from "../../api.ts";
 import { useDashboardSettings } from "../../context/DashboardSettingsContext.tsx";
 import {
     ALLOWED_COUNTRIES,
@@ -8,13 +8,10 @@ import {
 } from "../../data/constants.ts";
 import {
     aggregateLevel,
-    isLocal,
     levelLabel,
     levelSegments,
-    loadNodes,
+    loadNodeSummary,
     mean,
-    meanRtt,
-    nodeBuckets,
     nodeLabel,
 } from "../../data/nodes.ts";
 import { useDashboardData } from "../../hooks/useDashboardData.ts";
@@ -60,7 +57,7 @@ const HomeDashboard = () => {
         );
     }
 
-    const { health, httpLogs, nodes } = data;
+    const { avgTotal, health, httpLogs, nodes, series } = data;
     const sites = groups.flatMap(({ title, domains }) =>
         domains.map(({ value }) => ({
             domain: value,
@@ -73,9 +70,6 @@ const HomeDashboard = () => {
         ...nodes.map(({ level }) => level),
     ];
     const level = aggregateLevel(levels);
-    const ruLogs = nodes.flatMap(({ logs }) =>
-        logs.filter((log) => !isLocal(log))
-    );
 
     return (
         <DashboardFrame>
@@ -90,7 +84,7 @@ const HomeDashboard = () => {
                     {
                         label: t("homeSites"),
                         avgLabel: t("overviewAvgLoad"),
-                        avg: mean(httpLogs.map(({ total_time }) => total_time)),
+                        avg: avgTotal,
                         chart: (
                             <Chart
                                 cityLogs={{ [AVERAGE_SERIES]: httpLogs }}
@@ -104,10 +98,10 @@ const HomeDashboard = () => {
                     {
                         label: t("navVpn"),
                         avgLabel: t("overviewAvgPing"),
-                        avg: meanRtt(ruLogs),
+                        avg: mean(series.map(({ rtt_avg }) => rtt_avg)),
                         chart: (
                             <PingAverageChart
-                                logs={ruLogs}
+                                series={series}
                                 timeRange={effectiveTimeRange}
                             />
                         ),
@@ -143,9 +137,7 @@ const HomeDashboard = () => {
                         country={node.country}
                         name={node.name}
                         ms={node.ms}
-                        buckets={nodeBuckets(node.logs, TILE_BLOCKS).map(
-                            ({ status }) => status
-                        )}
+                        buckets={node.buckets.map(({ status }) => status)}
                         label={nodeLabel(node.level)}
                     />
                 ))}
@@ -161,22 +153,29 @@ async function loadHome(query: TimeQuery) {
         api.health.$get({
             query: { ...query, countries: ALLOWED_COUNTRIES.join(",") },
         }),
-        api["http-logs"].$get({ query }),
-        loadNodes(query),
+        api["http-logs"].summary.$get({ query }),
+        loadNodeSummary(query),
     ]);
     if (!healthResponse.ok || !logsResponse.ok) {
         throw new Error(
             `HTTP error! status: ${healthResponse.ok ? logsResponse.status : healthResponse.status}`
         );
     }
-    const logs = await logsResponse.json();
+    const { avgTotal, points } = await logsResponse.json();
     return {
-        nodes,
+        ...nodes,
+        avgTotal,
         health: await healthResponse.json(),
-        httpLogs: Array.isArray(logs)
-            ? withCreatedAt(logs).filter(({ country }) =>
-                  ALLOWED_COUNTRIES.includes(country ?? "")
-              )
-            : [],
+        httpLogs: points.map((point) => ({
+            created_at: new Date(point.t).toISOString(),
+            status_code: point.status,
+            total_time: point.total,
+            dns_time: point.dns,
+            tcp_time: point.tcp,
+            tls_time: point.tls,
+            first_byte_time: point.firstByte,
+            download_time: point.download,
+            server_timing: point.serverTiming,
+        })),
     };
 }

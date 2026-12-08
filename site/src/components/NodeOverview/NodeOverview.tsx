@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import type { PingLog } from "../../api.ts";
 import { getCountryName } from "../../data/constants.ts";
-import { isLocal, meanRtt } from "../../data/nodes.ts";
+import { averageByTime, isLocal, meanRtt } from "../../data/nodes.ts";
 import { useLanguage } from "../../i18n.ts";
 import OverviewPanel from "../OverviewPanel/OverviewPanel.tsx";
 import PingAverageChart from "../PingAverageChart/PingAverageChart.tsx";
@@ -35,7 +35,12 @@ const NodeOverview = ({
                 label: getCountryName(country),
                 avgLabel,
                 avg: meanRtt(rows),
-                chart: <PingAverageChart logs={rows} timeRange={timeRange} />,
+                chart: (
+                    <PingAverageChart
+                        series={averageByTime(rows)}
+                        timeRange={timeRange}
+                    />
+                ),
             }))}
         />
     );

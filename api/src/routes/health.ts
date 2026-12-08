@@ -4,20 +4,23 @@ import { db } from "@yummystatus/db/client";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { cache } from "../services/cache.ts";
 import { buildHealthReport } from "../services/health.ts";
-import { resolveTimeRange, timeRangeSchema } from "../services/timeRange.ts";
+import {
+    countriesSchema,
+    resolveTimeRange,
+    timeRangeSchema,
+} from "../services/timeRange.ts";
 
 const querySchema = timeRangeSchema.extend({
     domain: z.string().optional(),
-    countries: z
-        .string()
-        .optional()
-        .transform((value) => (value ? value.split(",") : undefined)),
+    countries: countriesSchema,
 });
 
 export const healthRoute = new Hono().get(
     "/health",
     zValidator("query", querySchema),
+    cache,
     async (c) => {
         const query = c.req.valid("query");
         const { hourly, filter } = resolveTimeRange(query);

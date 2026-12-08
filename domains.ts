@@ -48,6 +48,8 @@ export const API_DOMAIN = "api.yani.tv";
 export const PROVISIONER_URL = "https://edge-k4.yummyshop.me";
 export const WAF_DOMAIN = "valtrix.org";
 export const ZONES = ["yummy-ani.me", "yummyani.me"] as const;
+export const ALLOWED_COUNTRIES = ["RU", "UA", "BY"];
+export const RAW_RETENTION_DAYS = 7;
 
 export const INTERNAL_STATUS = {
     PROBE_FAIL: 901,

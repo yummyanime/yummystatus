@@ -3,6 +3,33 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script>
+            try {
+                var q = { timeRange: localStorage.getItem("timeRange") || "3hour" },
+                    r = JSON.parse(localStorage.getItem("dateRange")),
+                    p = location.pathname.replace(/\/$/, ""),
+                    c = { countries: "RU,UA,BY" },
+                    d = { domain: p.slice(1) },
+                    u = function (path, extra) {
+                        return "/api/" + path + "?" + new URLSearchParams(Object.assign({}, q, extra));
+                    };
+                if (r && r.from && r.to) Object.assign(q, { dateFrom: r.from, dateTo: r.to });
+                var pages = {
+                        "": [u("health", c), u("http-logs/summary"), "/api/nodes", u("ping-logs/node-summary")],
+                        "/sites": [u("http-logs", c), u("health", c), u("ping-logs")],
+                        "/downdetector": ["/api/outage-reports"],
+                    },
+                    urls = pages[p] || (/^\/[^\/]+$/.test(p) && p !== "/vpn" ? [u("http-logs", d), u("health", d), "/api/locations", u("ping-logs", d)] : []),
+                    f = (window.prefetched = {});
+                urls.forEach(function (url) {
+                    f[url] = fetch(url);
+                    f[url].catch(function () {});
+                });
+                setTimeout(function () {
+                    window.prefetched = {};
+                }, 15000);
+            } catch (e) {}
+        </script>
         <title>YummyStatus — is the Yummy Anime website working | YummyAnime</title>
         <meta
             name="description"

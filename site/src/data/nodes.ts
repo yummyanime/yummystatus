@@ -139,15 +139,17 @@ export const nodeBuckets = (allLogs: PingLog[], count: number) => {
 const toNodeView = (node: NodeItem, logs: PingLog[]) => ({
     ...node,
     logs,
-    name: getCountryName(node.country) + (node.order ? ` #${node.order}` : ""),
+    name: nodeName(node),
     level: nodeLevel(node, logs),
     ms: meanRtt(latestCycle(logs.filter((log) => !isLocal(log)))),
 });
 
-export async function loadNodes(query: TimeQuery) {
+export async function loadNodes(query: TimeQuery, key?: string) {
     const [nodesResponse, logsResponse] = await Promise.all([
         api.nodes.$get(),
-        api["ping-logs"].$get({ query: { ...query, kind: "node" } }),
+        api["ping-logs"].$get({
+            query: { ...query, kind: "node", domain: key },
+        }),
     ]);
     if (!nodesResponse.ok || !logsResponse.ok) {
         throw new Error(
@@ -160,6 +162,31 @@ export async function loadNodes(query: TimeQuery) {
         ({ domain }) => domain ?? ""
     );
     return items.map((node) => toNodeView(node, logs[node.key] ?? []));
+}
+
+export async function loadNodeSummary(query: TimeQuery) {
+    const [nodesResponse, summaryResponse] = await Promise.all([
+        api.nodes.$get(),
+        api["ping-logs"]["node-summary"].$get({ query }),
+    ]);
+    if (!nodesResponse.ok || !summaryResponse.ok) {
+        throw new Error(
+            `HTTP error! status: ${nodesResponse.ok ? summaryResponse.status : nodesResponse.status}`
+        );
+    }
+    const { items } = await nodesResponse.json();
+    const summary = await summaryResponse.json();
+    return {
+        series: summary.series,
+        nodes: summary.items.flatMap((item) => {
+            const node = items.find(({ key }) => key === item.key);
+            return node ? [{ ...node, ...item, name: nodeName(node) }] : [];
+        }),
+    };
+}
+
+function nodeName({ country, order }: NodeItem) {
+    return getCountryName(country) + (order ? ` #${order}` : "");
 }
 
 function lossOf({ packet_loss }: PingLog) {

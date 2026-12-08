@@ -1,7 +1,11 @@
 import type { AppType } from "@yummystatus/api";
 import { hc, type InferResponseType } from "hono/client";
 
-export const api = hc<AppType>("/").api;
+type PrefetchWindow = Window & {
+    prefetched?: Record<string, Promise<Response>>;
+};
+
+export const api = hc<AppType>("/", { fetch: prefetchedFetch }).api;
 
 type WithCreatedAt<T extends { created_at: string | null }> = Omit<
     T,
@@ -54,3 +58,12 @@ export const withCreatedAt = <T extends { created_at: string | null }>(
     rows.flatMap((row) =>
         row.created_at === null ? [] : [{ ...row, created_at: row.created_at }]
     );
+
+function prefetchedFetch(input: RequestInfo | URL, init?: RequestInit) {
+    const { prefetched } = window as PrefetchWindow;
+    const key = String(input);
+    const pending = prefetched?.[key];
+    if (!pending) return fetch(input, init);
+    delete prefetched[key];
+    return pending;
+}

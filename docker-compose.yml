@@ -4,6 +4,18 @@ services:
     db:
         image: postgres:13
         restart: always
+        command:
+            - postgres
+            - -c
+            - work_mem=16MB
+            - -c
+            - effective_cache_size=512MB
+            - -c
+            - jit=off
+            - -c
+            - autovacuum_vacuum_scale_factor=0.05
+            - -c
+            - autovacuum_analyze_scale_factor=0.02
         environment:
             - POSTGRES_USER=${DB_USER}
             - POSTGRES_PASSWORD=${DB_PASSWORD}

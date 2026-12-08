@@ -1,19 +1,18 @@
-import type { PingLog } from "../../api.ts";
-import { averageByTime } from "../../data/nodes.ts";
+import type { averageByTime } from "../../data/nodes.ts";
 import Chart from "../Chart/Chart.tsx";
 import { pingPreset } from "../Chart/chartPresets.ts";
 
 const AVERAGE_SERIES = "average";
 
 const PingAverageChart = ({
-    logs,
+    series,
     timeRange,
 }: {
-    logs: PingLog[];
+    series: ReturnType<typeof averageByTime>;
     timeRange: string;
 }) => (
     <Chart
-        cityLogs={{ [AVERAGE_SERIES]: averageByTime(logs) }}
+        cityLogs={{ [AVERAGE_SERIES]: series }}
         cities={[AVERAGE_SERIES]}
         timeRange={timeRange}
         hideLegend

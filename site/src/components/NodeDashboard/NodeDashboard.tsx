@@ -112,7 +112,7 @@ export default NodeDashboard;
 
 async function loadNode(query: TimeQuery, key: string) {
     const [nodes, eventsResponse] = await Promise.all([
-        loadNodes(query),
+        loadNodes(query, key),
         api["node-events"].$get({ query: { key, hours: "24" } }),
     ]);
     if (!eventsResponse.ok) {

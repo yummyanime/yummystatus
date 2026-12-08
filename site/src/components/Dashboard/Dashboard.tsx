@@ -111,10 +111,12 @@ const Dashboard = () => {
     const fetchData = async () => {
         const query = timeQuery(timeRange, dateRange);
         try {
-            const [logsResponse, healthResponse, locationsResponse] =
+            const [logsResponse, healthResponse, locationsResponse, pingData] =
                 await Promise.all([
                     api["http-logs"].$get({
-                        query: domain ? { ...query, domain } : query,
+                        query: domain
+                            ? { ...query, domain }
+                            : { ...query, countries: ALLOWED_COUNTRIES.join(",") },
                     }),
                     api.health.$get({
                         query: domain
@@ -122,6 +124,15 @@ const Dashboard = () => {
                             : { ...query, countries: ALLOWED_COUNTRIES.join(",") },
                     }),
                     domain ? api.locations.$get() : null,
+                    api["ping-logs"]
+                        .$get({ query: domain ? { ...query, domain } : query })
+                        .then((response) =>
+                            response.ok ? response.json() : null
+                        )
+                        .catch((e) => {
+                            console.error("Error fetching ping data:", e);
+                            return null;
+                        }),
                 ]);
 
             for (const response of [
@@ -182,15 +193,8 @@ const Dashboard = () => {
                 );
             }
 
-            try {
-                const pingResponse = await api["ping-logs"].$get({
-                    query: domain ? { ...query, domain } : query,
-                });
-                if (pingResponse.ok) {
-                    setPingLogs(withCreatedAt(await pingResponse.json()));
-                }
-            } catch (e) {
-                console.error("Error fetching ping data:", e);
+            if (pingData) {
+                setPingLogs(withCreatedAt(pingData));
             }
 
             setStatus("dashboard", "success");

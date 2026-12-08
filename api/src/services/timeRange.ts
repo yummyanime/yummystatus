@@ -1,6 +1,7 @@
 import { and, gte, lte, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
+import { RAW_RETENTION_DAYS } from "../../../domains.ts";
 
 const HOURLY_THRESHOLD_MS = 48 * 60 * 60 * 1000;
 
@@ -17,6 +18,11 @@ export const timeRangeSchema = z.object({
     dateTo: z.coerce.date().optional().catch(undefined),
 });
 
+export const countriesSchema = z
+    .string()
+    .optional()
+    .transform((value) => (value ? value.split(",") : undefined));
+
 export function resolveTimeRange({
     timeRange,
     dateFrom,
@@ -28,7 +34,9 @@ export function resolveTimeRange({
     if (dateFrom && dateTo && dateFrom < dateTo) {
         return {
             hourly:
-                dateTo.getTime() - dateFrom.getTime() >= HOURLY_THRESHOLD_MS,
+                dateTo.getTime() - dateFrom.getTime() >= HOURLY_THRESHOLD_MS ||
+                dateFrom.getTime() <
+                    Date.now() - RAW_RETENTION_DAYS * 24 * 60 * 60 * 1000,
             filter: (createdAt) =>
                 and(gte(createdAt, dateFrom), lte(createdAt, dateTo)),
         };

@@ -86,11 +86,25 @@ const serverTimingLabel = (metric: string): string => {
     return key ? t(key) : serverTimingNames[name] || metric;
 };
 
-export const httpRequestTimePreset: ChartConfig<HttpLog> = {
+type HttpChartLog = Pick<
+    HttpLog,
+    | "created_at"
+    | "status_code"
+    | "total_time"
+    | "dns_time"
+    | "tcp_time"
+    | "tls_time"
+    | "first_byte_time"
+    | "download_time"
+    | "server_timing"
+    | "unreliable"
+>;
+
+export const httpRequestTimePreset: ChartConfig<HttpChartLog> = {
     getValue: (log) => log.total_time,
     getLabel: getCityLabel,
     isUnreliable: (log) => Boolean(log.unreliable),
-    renderTooltip: ({ point }: ChartTooltipContext<HttpLog>): ChartTooltipCell[] => {
+    renderTooltip: ({ point }: ChartTooltipContext<HttpChartLog>): ChartTooltipCell[] => {
         const log = point.representative;
         const logs = point.logs;
         const cells: ChartTooltipCell[] = [

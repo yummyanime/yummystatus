@@ -43,6 +43,13 @@
       "when": 1795800000000,
       "tag": "0005_rename_waf_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0006_drop_unused_http_logs_indexes",
+      "breakpoints": true
     }
   ]
 }
