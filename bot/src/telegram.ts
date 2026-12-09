@@ -27,7 +27,8 @@ export function errorMessage(error: unknown): string {
 
 export async function sendAlert(
     caption: string,
-    given?: Uint8Array<ArrayBuffer>
+    given?: Uint8Array<ArrayBuffer>,
+    replyTo?: number
 ): Promise<SentMessage> {
     const image = given ?? (await fetchScreenshot());
 
@@ -49,14 +50,23 @@ export async function sendAlert(
             new Blob([image], { type: "image/png" }),
             "status.png"
         );
+        if (replyTo !== undefined) {
+            form.set(
+                "reply_parameters",
+                JSON.stringify(replyParameters(replyTo))
+            );
+        }
         const message = await telegram("sendPhoto", form);
         return { messageId: message.message_id, hasPhoto: true };
     }
 
-    return sendText(caption);
+    return sendText(caption, replyTo);
 }
 
-export async function sendText(text: string): Promise<SentMessage> {
+export async function sendText(
+    text: string,
+    replyTo?: number
+): Promise<SentMessage> {
     if (DRY_RUN) {
         console.log(`--- message (${text.length} симв.) ---`);
         console.log(text);
@@ -68,6 +78,9 @@ export async function sendText(text: string): Promise<SentMessage> {
         text,
         parse_mode: "HTML",
         disable_web_page_preview: true,
+        ...(replyTo === undefined
+            ? {}
+            : { reply_parameters: replyParameters(replyTo) }),
     });
     return { messageId: message.message_id, hasPhoto: false };
 }
@@ -158,7 +171,7 @@ async function telegram(
     return data.result;
 }
 
-async function fetchScreenshot(): Promise<Uint8Array<ArrayBuffer> | null> {
+export async function fetchScreenshot(): Promise<Uint8Array<ArrayBuffer> | null> {
     try {
         const response = await fetch(
             SCREENSHOT_URL.replace("{url}", SCREENSHOT_TARGET),
@@ -173,6 +186,10 @@ async function fetchScreenshot(): Promise<Uint8Array<ArrayBuffer> | null> {
         console.error("Скриншот не получен:", errorMessage(error));
         return null;
     }
+}
+
+function replyParameters(messageId: number): Record<string, unknown> {
+    return { message_id: messageId, allow_sending_without_reply: true };
 }
 
 function messageGone(error: unknown): boolean {

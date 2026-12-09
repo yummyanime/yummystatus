@@ -15,7 +15,9 @@ import {
     DRY_RUN,
     editAlert,
     errorMessage,
+    fetchScreenshot,
     sendAlert,
+    sendText,
     TOKEN,
 } from "./telegram.ts";
 
@@ -134,10 +136,14 @@ async function tick(): Promise<void> {
     }
 
     const startedAt = new Date(state.startedAt);
-    await editAlert(
-        state,
-        buildAlert(state.body, startedAt, { at: now, resolved: true })
-    );
+    const caption = buildAlert(state.body, startedAt, {
+        at: now,
+        resolved: true,
+    });
+    const image = state.hasPhoto ? await fetchScreenshot() : null;
+    await editAlert(state, caption, image);
+    if (image) await sendAlert(caption, image, state.messageId);
+    else await sendText(caption, state.messageId);
     writeState(null);
     console.log(
         `Инцидент закрыт, длительность: ${formatDuration(now.getTime() - startedAt.getTime())}`

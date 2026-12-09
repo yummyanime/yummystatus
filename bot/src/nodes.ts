@@ -106,12 +106,12 @@ async function handleEvent(
         const startedAt = new Date(stored.startedAt);
         const text = buildAlert(stored.body, startedAt, event);
         const hasPhoto = stored.hasPhoto ?? false;
-        const edited = await editAlert(
-            { messageId: stored.messageId, hasPhoto },
-            text,
-            hasPhoto ? await renderImage(node, event, startedAt) : null
-        );
-        if (!edited) await sendText(text);
+        const image = hasPhoto
+            ? await renderImage(node, event, startedAt)
+            : null;
+        await editAlert({ messageId: stored.messageId, hasPhoto }, text, image);
+        if (image) await sendAlert(text, image, stored.messageId);
+        else await sendText(text, stored.messageId);
     } else {
         await sendText(
             `✅ <b>Сервер VPN восстановлен</b>\n${node.label}\nIP: <code>${node.ip}</code>\n${moscow(at)} МСК`
