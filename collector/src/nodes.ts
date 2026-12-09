@@ -22,7 +22,11 @@ import {
     type Slot,
 } from "./probePins.ts";
 
-type ProvisionerNode = { ip: string; groupSize: number };
+type ProvisionerNode = {
+    ip: string;
+    groupSize: number;
+    inDns: boolean | null;
+};
 type NodeEventInsert = typeof nodeEvents.$inferInsert;
 type EventDetails = NodeEventInsert["details"];
 type PingRow = typeof pingLogs.$inferInsert;
@@ -330,18 +334,16 @@ async function evaluateNode(node: ProvisionerNode): Promise<void> {
     const recoveryDetails = (source: NodeEventInsert["source"]) =>
         source === "ru" ? ruCycles[0] : { failed: [], total: 1 };
 
+    const localDetails: EventDetails = {
+        failed: [{ city: LOCAL_CITY, asn: 0, network: "" }],
+        total: 1,
+    };
     const failure:
         | { source: NodeEventInsert["source"]; details: EventDetails }
         | undefined = ruDown
         ? { source: "ru", details: ruCycles[0] }
         : localDown
-          ? {
-                source: "local",
-                details: {
-                    failed: [{ city: LOCAL_CITY, asn: 0, network: "" }],
-                    total: 1,
-                },
-            }
+          ? { source: "local", details: localDetails }
           : undefined;
 
     if (!isDown) {
@@ -374,6 +376,20 @@ async function evaluateNode(node: ProvisionerNode): Promise<void> {
         );
         return;
     }
+    if (
+        state.type === "dns_removed" &&
+        node.inDns &&
+        !recovered(state.source)
+    ) {
+        await takeDown(
+            node,
+            key,
+            state.source,
+            state.source === "ru" ? ruCycles[0] : localDetails,
+            events[0]?.type
+        );
+        return;
+    }
     if (recovered(state.source)) {
         await restore(node, key, state.source, recoveryDetails(state.source));
     }
@@ -392,7 +408,9 @@ async function takeDown(
     }
     const status = await setDns(node.ip, "disable");
     if (status === 200) {
-        await saveEvent(key, "dns_removed", source, details, node.ip);
+        if (latestType !== "dns_removed") {
+            await saveEvent(key, "dns_removed", source, details, node.ip);
+        }
     } else if (status === 409) {
         if (latestType !== "group_down") {
             await saveEvent(key, "group_down", source, details, node.ip);
