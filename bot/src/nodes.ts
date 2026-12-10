@@ -5,7 +5,13 @@ import { PROVISIONER_URL } from "../../domains.ts";
 import { client } from "./api.ts";
 import { formatDuration, moscow } from "./diagnose.ts";
 import { renderNodeImage } from "./nodeImage.ts";
-import { editAlert, errorMessage, sendAlert, sendText } from "./telegram.ts";
+import {
+    deleteAlert,
+    errorMessage,
+    REPOST_INTERVAL_MS,
+    sendAlert,
+    sendText,
+} from "./telegram.ts";
 
 type NodeEvent = InferResponseType<
     (typeof client.api)["node-events"]["$get"]
@@ -28,6 +34,8 @@ type NodesState = {
             startedAt: string;
             body: string;
             hasPhoto?: boolean;
+            sentAt?: string;
+            event?: NodeEvent;
         }
     >;
 };
@@ -48,7 +56,7 @@ export async function runNodes(): Promise<void> {
     try {
         await tick();
     } catch (error) {
-        console.error("Цикл серверов упал:", errorMessage(error));
+        console.error("Node tick failed:", errorMessage(error));
     }
 }
 
@@ -61,15 +69,32 @@ async function tick(): Promise<void> {
     }
 
     const events = await fetchEvents(state.lastId);
-    if (events.length === 0) return;
+    let nodes: Map<string, NodeInfo> | undefined;
+    if (events.length > 0) {
+        nodes = await fetchNodeInfo();
+        for (const event of events) {
+            const node = nodes.get(event.key);
+            if (node) await handleEvent(state, event, node);
+            else
+                console.error(
+                    `Node ${event.key} not found, event skipped`
+                );
+            state.lastId = event.id;
+            writeState(state);
+        }
+    }
 
-    const nodes = await fetchNodeInfo();
-    for (const event of events) {
-        const node = nodes.get(event.key);
-        if (node) await handleEvent(state, event, node);
-        else console.error(`Сервер ${event.key} не найден, событие пропущено`);
-        state.lastId = event.id;
-        writeState(state);
+    for (const [key, stored] of Object.entries(state.messages)) {
+        if (!stored.event) continue;
+        if (
+            Date.now() - Date.parse(stored.sentAt ?? stored.startedAt) <
+            REPOST_INTERVAL_MS
+        )
+            continue;
+        nodes ??= await fetchNodeInfo();
+        const node = nodes.get(key);
+        if (node) await repost(state, stored, stored.event, node);
+        else console.error(`Node ${key} not found, repost skipped`);
     }
 }
 
@@ -88,16 +113,16 @@ async function handleEvent(
             event.type === "down" || event.type === "group_down"
                 ? await renderImage(node, event, at, event.type)
                 : null;
-        const sent = image
-            ? await sendAlert(caption, image)
-            : await sendText(caption);
+        const sent = await send(caption, image);
         state.messages[event.key] = {
             messageId: sent.messageId,
             startedAt: event.createdAt,
             body,
             hasPhoto: sent.hasPhoto,
+            sentAt: new Date().toISOString(),
+            event,
         };
-        console.log(`Сервер ${node.ip}: ${event.type}`);
+        console.log(`Node ${node.ip}: ${event.type}`);
         return;
     }
 
@@ -105,19 +130,42 @@ async function handleEvent(
     if (stored?.body) {
         const startedAt = new Date(stored.startedAt);
         const text = buildAlert(stored.body, startedAt, event);
-        const hasPhoto = stored.hasPhoto ?? false;
-        const image = hasPhoto
+        const image = stored.hasPhoto
             ? await renderImage(node, event, startedAt)
             : null;
-        await editAlert({ messageId: stored.messageId, hasPhoto }, text, image);
-        if (image) await sendAlert(text, image, stored.messageId);
-        else await sendText(text, stored.messageId);
+        await send(text, image);
+        await deleteAlert(stored.messageId);
     } else {
         await sendText(
             `✅ <b>Сервер VPN восстановлен</b>\n${node.label}\nIP: <code>${node.ip}</code>\n${moscow(at)} МСК`
         );
     }
-    console.log(`Сервер ${node.ip}: ${event.type}`);
+    console.log(`Node ${node.ip}: ${event.type}`);
+}
+
+async function repost(
+    state: NodesState,
+    stored: NodesState["messages"][string],
+    opening: NodeEvent,
+    node: NodeInfo
+): Promise<void> {
+    const startedAt = new Date(stored.startedAt);
+    const nowEvent = { ...opening, createdAt: new Date().toISOString() };
+    const image = stored.hasPhoto
+        ? await renderImage(
+              node,
+              nowEvent,
+              startedAt,
+              opening.type as "down" | "group_down"
+          )
+        : null;
+    const sent = await send(buildAlert(stored.body, startedAt, nowEvent), image);
+    await deleteAlert(stored.messageId);
+    stored.messageId = sent.messageId;
+    stored.hasPhoto = sent.hasPhoto;
+    stored.sentAt = nowEvent.createdAt;
+    writeState(state);
+    console.log(`Node ${node.ip}: reposted`);
 }
 
 async function fetchEvents(afterId?: number): Promise<NodeEvent[]> {
@@ -174,6 +222,13 @@ async function fetchPublicNodes() {
     });
     if (!response.ok) throw new Error(`nodes: ${response.status}`);
     return (await response.json()).items;
+}
+
+function send(
+    text: string,
+    image: Uint8Array<ArrayBuffer> | null
+): ReturnType<typeof sendText> {
+    return image ? sendAlert(text, image) : sendText(text);
 }
 
 function readState(): NodesState | null {
@@ -273,7 +328,7 @@ async function renderImage(
             buckets: await fetchBuckets(event.key),
         });
     } catch (error) {
-        console.error("Картинка сервера не создана:", errorMessage(error));
+        console.error("Node image not created:", errorMessage(error));
         return null;
     }
 }
@@ -298,7 +353,7 @@ async function fetchBuckets(key: string): Promise<Bucket[]> {
             );
         }
     } catch (error) {
-        console.error("Логи сервера не получены:", errorMessage(error));
+        console.error("Node logs not fetched:", errorMessage(error));
     }
     return lost.map((rows) =>
         rows.length === 0 ? "empty" : rows.includes(true) ? "down" : "up"

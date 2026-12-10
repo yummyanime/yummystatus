@@ -3,15 +3,16 @@ type SentMessage = {
     hasPhoto: boolean;
 };
 
-type TelegramResponse = {
+type TelegramResponse<T> = {
     ok: boolean;
     description?: string;
-    result?: { message_id: number };
+    result?: T;
 };
 
 export const TOKEN = process.env.TG_BOT_TOKEN;
 export const CHAT_ID = process.env.TG_CHAT_ID ?? "";
 export const DRY_RUN = process.env.BOT_DRY_RUN === "1";
+export const REPOST_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 const SITE_URL = process.env.SITE_URL ?? "https://yummystatus.me";
 const SCREENSHOT_URL =
@@ -27,14 +28,13 @@ export function errorMessage(error: unknown): string {
 
 export async function sendAlert(
     caption: string,
-    given?: Uint8Array<ArrayBuffer>,
-    replyTo?: number
+    given?: Uint8Array<ArrayBuffer>
 ): Promise<SentMessage> {
     const image = given ?? (await fetchScreenshot());
 
     if (DRY_RUN) {
         console.log(
-            `--- caption (${caption.length} симв., фото: ${Boolean(image)}) ---`
+            `--- caption (${caption.length} chars, photo: ${Boolean(image)}) ---`
         );
         console.log(caption);
         return { messageId: 0, hasPhoto: Boolean(image) };
@@ -50,25 +50,16 @@ export async function sendAlert(
             new Blob([image], { type: "image/png" }),
             "status.png"
         );
-        if (replyTo !== undefined) {
-            form.set(
-                "reply_parameters",
-                JSON.stringify(replyParameters(replyTo))
-            );
-        }
         const message = await telegram("sendPhoto", form);
         return { messageId: message.message_id, hasPhoto: true };
     }
 
-    return sendText(caption, replyTo);
+    return sendText(caption);
 }
 
-export async function sendText(
-    text: string,
-    replyTo?: number
-): Promise<SentMessage> {
+export async function sendText(text: string): Promise<SentMessage> {
     if (DRY_RUN) {
-        console.log(`--- message (${text.length} симв.) ---`);
+        console.log(`--- message (${text.length} chars) ---`);
         console.log(text);
         return { messageId: 0, hasPhoto: false };
     }
@@ -78,27 +69,19 @@ export async function sendText(
         text,
         parse_mode: "HTML",
         disable_web_page_preview: true,
-        ...(replyTo === undefined
-            ? {}
-            : { reply_parameters: replyParameters(replyTo) }),
     });
     return { messageId: message.message_id, hasPhoto: false };
 }
 
 export async function editAlert(
     state: SentMessage,
-    caption: string,
-    given?: Uint8Array<ArrayBuffer> | null
+    caption: string
 ): Promise<boolean> {
-    const image = state.hasPhoto
-        ? given === undefined
-            ? await fetchScreenshot()
-            : given
-        : null;
+    const image = state.hasPhoto ? await fetchScreenshot() : null;
 
     if (DRY_RUN) {
         console.log(
-            `--- update (${caption.length} симв., фото: ${Boolean(image)}) ---`
+            `--- update (${caption.length} chars, photo: ${Boolean(image)}) ---`
         );
         console.log(caption);
         return true;
@@ -143,15 +126,31 @@ export async function editAlert(
         return true;
     } catch (error) {
         if (!messageGone(error)) throw error;
-        console.error("Сообщение недоступно для правки:", errorMessage(error));
+        console.error("Message not editable:", errorMessage(error));
         return false;
     }
 }
 
-async function telegram(
+export async function deleteAlert(messageId: number): Promise<void> {
+    if (DRY_RUN) {
+        console.log(`--- delete ${messageId} ---`);
+        return;
+    }
+
+    try {
+        await telegram<boolean>("deleteMessage", {
+            chat_id: CHAT_ID,
+            message_id: messageId,
+        });
+    } catch (error) {
+        console.error("Message not deleted:", errorMessage(error));
+    }
+}
+
+async function telegram<T = { message_id: number }>(
     method: string,
     body: FormData | Record<string, unknown>
-): Promise<{ message_id: number }> {
+): Promise<T> {
     const init =
         body instanceof FormData
             ? { method: "POST", body }
@@ -164,8 +163,8 @@ async function telegram(
         `https://api.telegram.org/bot${TOKEN}/${method}`,
         init
     );
-    const data = (await response.json()) as TelegramResponse;
-    if (!data.ok || !data.result) {
+    const data = (await response.json()) as TelegramResponse<T>;
+    if (!data.ok || data.result === undefined) {
         throw new Error(`${method}: ${data.description}`);
     }
     return data.result;
@@ -183,13 +182,9 @@ export async function fetchScreenshot(): Promise<Uint8Array<ArrayBuffer> | null>
         const image = new Uint8Array(await response.arrayBuffer());
         return image.byteLength > 0 ? image : null;
     } catch (error) {
-        console.error("Скриншот не получен:", errorMessage(error));
+        console.error("Screenshot failed:", errorMessage(error));
         return null;
     }
-}
-
-function replyParameters(messageId: number): Record<string, unknown> {
-    return { message_id: messageId, allow_sending_without_reply: true };
 }
 
 function messageGone(error: unknown): boolean {

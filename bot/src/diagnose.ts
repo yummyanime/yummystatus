@@ -389,5 +389,5 @@ if (import.meta.main) {
     const long = buildAlert("x".repeat(CAPTION_LIMIT), start, { at: start });
     assert.equal(long.length, CAPTION_LIMIT);
 
-    console.log("diagnose: все проверки пройдены");
+    console.log("diagnose: all checks passed");
 }

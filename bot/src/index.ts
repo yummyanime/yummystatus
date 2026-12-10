@@ -13,9 +13,11 @@ import { runNodes } from "./nodes.ts";
 import {
     CHAT_ID,
     DRY_RUN,
+    deleteAlert,
     editAlert,
     errorMessage,
     fetchScreenshot,
+    REPOST_INTERVAL_MS,
     sendAlert,
     sendText,
     TOKEN,
@@ -31,6 +33,7 @@ interface Incident {
     messageId: number;
     hasPhoto: boolean;
     startedAt: string;
+    sentAt: string;
     updatedAt: string;
     signature: string;
     body: string;
@@ -50,12 +53,12 @@ const FORCE_ALERT = process.env.BOT_FORCE_ALERT === "1";
 const ALLOWED_COUNTRIES = "RU,UA,BY";
 
 if (!DRY_RUN && (!TOKEN || !CHAT_ID)) {
-    console.error("Нужны TG_BOT_TOKEN и TG_CHAT_ID");
+    console.error("TG_BOT_TOKEN and TG_CHAT_ID are required");
     process.exit(1);
 }
 
 console.log(
-    `Бот запущен: ${API_URL}, интервал ${INTERVAL_MS / 1000} c${DRY_RUN ? ", dry-run" : ""}`
+    `Bot started: ${API_URL}, interval ${INTERVAL_MS / 1000} s${DRY_RUN ? ", dry-run" : ""}`
 );
 run();
 runNodes();
@@ -90,12 +93,13 @@ async function tick(): Promise<void> {
             writeState({
                 ...sent,
                 startedAt,
+                sentAt: now.toISOString(),
                 updatedAt: now.toISOString(),
                 signature,
                 body,
                 okChecks: 0,
             });
-            console.log(`Инцидент открыт: ${diagnosis.cause.title}`);
+            console.log(`Incident opened: ${diagnosis.cause.title}`);
             return;
         }
 
@@ -103,23 +107,30 @@ async function tick(): Promise<void> {
         const stale =
             now.getTime() - new Date(state.updatedAt).getTime() >=
             UPDATE_INTERVAL_MS;
-        if (!changed && !stale) {
+        const repost =
+            now.getTime() - new Date(state.sentAt).getTime() >=
+            REPOST_INTERVAL_MS;
+        if (!changed && !stale && !repost) {
             if (state.okChecks) writeState({ ...state, okChecks: 0 });
             return;
         }
 
         const update = buildAlert(body, new Date(state.startedAt), { at: now });
-        const edited = await editAlert(state, update);
+        const edited = !repost && (await editAlert(state, update));
         const resent = edited ? null : await sendAlert(update);
+        if (repost) await deleteAlert(state.messageId);
         writeState({
             ...state,
             ...resent,
+            sentAt: resent ? now.toISOString() : state.sentAt,
             updatedAt: now.toISOString(),
             signature,
             body,
             okChecks: 0,
         });
-        console.log(`Инцидент обновлён: ${diagnosis.cause.title}`);
+        console.log(
+            `${repost ? "Incident reposted" : "Incident updated"}: ${diagnosis.cause.title}`
+        );
         return;
     }
 
@@ -141,18 +152,18 @@ async function tick(): Promise<void> {
         resolved: true,
     });
     const image = state.hasPhoto ? await fetchScreenshot() : null;
-    await editAlert(state, caption, image);
-    if (image) await sendAlert(caption, image, state.messageId);
-    else await sendText(caption, state.messageId);
+    if (image) await sendAlert(caption, image);
+    else await sendText(caption);
+    await deleteAlert(state.messageId);
     writeState(null);
     console.log(
-        `Инцидент закрыт, длительность: ${formatDuration(now.getTime() - startedAt.getTime())}`
+        `Incident closed, duration: ${formatDuration(now.getTime() - startedAt.getTime())}`
     );
 }
 
 function run(): Promise<void> {
     return tick().catch((error: unknown) =>
-        console.error("Цикл упал:", errorMessage(error))
+        console.error("Tick failed:", errorMessage(error))
     );
 }
 
@@ -164,9 +175,11 @@ function shutdown(): void {
 
 function readState(): Incident | PendingIncident | null {
     try {
-        return JSON.parse(readFileSync(STATE_FILE, "utf8")) as
+        const stored = JSON.parse(readFileSync(STATE_FILE, "utf8")) as
             | Incident
             | PendingIncident;
+        if (stored.messageId === undefined) return stored;
+        return { ...stored, sentAt: stored.sentAt ?? stored.startedAt };
     } catch {
         return null;
     }
