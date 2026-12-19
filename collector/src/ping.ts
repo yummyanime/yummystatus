@@ -142,7 +142,7 @@ async function pingDomain(
                     `Failed to create ping measurement for ${target}: ${createResponse.status}. Body: ${await createResponse.text()}`
                 );
                 rejected = createResponse.status;
-                return null;
+                return rejected === 429 ? "limited" : null;
             }
 
             const { id } = (await createResponse.json()) as { id: string };

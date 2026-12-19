@@ -45,10 +45,13 @@ export function syncSlots(
 export async function runPinned<M extends PinnedMeasurement>(
     pin: Pin,
     tags: string[],
-    run: (locations: MeasurementRequest["locations"]) => Promise<M | null>
+    run: (
+        locations: MeasurementRequest["locations"]
+    ) => Promise<M | null | "limited">
 ): Promise<M | null> {
     if (pin.measurementId) {
         const measurement = await run(pin.measurementId);
+        if (measurement === "limited") return null;
         if (measurement) return measurement;
         console.error(
             `[PIN] Baseline ${pin.measurementId} of ${pin.set} rejected, rebuilding from slots`
@@ -64,11 +67,12 @@ export async function runPinned<M extends PinnedMeasurement>(
             limit: 1,
         }))
     );
+    if (measurement === "limited") return null;
     if (measurement) return measurement;
     console.error(
         `[PIN] Slots of ${pin.set} matched no probes, retrying by city only`
     );
-    return run(
+    const cityOnly = await run(
         pin.slots.map(({ country, city }) => ({
             country,
             city,
@@ -76,6 +80,12 @@ export async function runPinned<M extends PinnedMeasurement>(
             limit: 1,
         }))
     );
+    if (!cityOnly || cityOnly === "limited") return null;
+    for (const slot of pin.slots) {
+        slot.asn = 0;
+        slot.network = "";
+    }
+    return cityOnly;
 }
 
 export async function commitPin(

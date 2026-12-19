@@ -101,7 +101,7 @@ export async function ruNodeCheck(): Promise<void> {
     for (const { ip } of nodes) {
         try {
             const measurement = await runPing(ip, controlId, apiKey);
-            if (!measurement) continue;
+            if (!measurement || measurement === "limited") continue;
             const rows = measurement.results.map(
                 ({ probe, result }): PingRow => ({
                     kind: "node",
@@ -229,7 +229,7 @@ async function runPing(
     target: string,
     locations: MeasurementRequest["locations"],
     apiKey: string
-): Promise<PingMeasurement | null> {
+): Promise<PingMeasurement | null | "limited"> {
     const response = await createMeasurementWithRetry(
         {
             target,
@@ -248,7 +248,7 @@ async function runPing(
         console.error(
             `Failed to create node measurement for ${target}: ${response.status}. Body: ${await response.text()}`
         );
-        return null;
+        return response.status === 429 ? "limited" : null;
     }
     const { id } = (await response.json()) as { id: string };
     const data = await pollMeasurement<PingProbeResult>(

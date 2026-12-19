@@ -214,7 +214,7 @@ async function checkAndSaveDomain(
                     `Failed to create measurement for ${target}: ${createResponse.status} ${createResponse.statusText}. Body: ${errorBody}`
                 );
                 rejected = { status: createResponse.status, body: errorBody };
-                return null;
+                return createResponse.status === 429 ? "limited" : null;
             }
 
             const { id } = (await createResponse.json()) as { id: string };
@@ -389,7 +389,15 @@ async function isGoogleReachable(
         const response = await createMeasurementWithRetry(
             {
                 target: PROBE_CHECK_HOST,
-                locations: [{ country, city, asn, network, limit: 1 }],
+                locations: [
+                    {
+                        country,
+                        city,
+                        ...(asn ? { asn } : {}),
+                        ...(network ? { network } : {}),
+                        limit: 1,
+                    },
+                ],
                 type: "http",
                 measurementOptions: {
                     protocol: "HTTPS",
